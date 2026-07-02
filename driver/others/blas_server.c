@@ -603,10 +603,9 @@ int blas_thread_init(void){
                   "%ld current, %ld max\n", (long)(rlim.rlim_cur), (long)(rlim.rlim_max));
         }
 #endif
-        if(0 != raise(SIGINT)) {
-          fprintf(STDERR, "OpenBLAS blas_thread_init: calling exit(3)\n");
-          exit(EXIT_FAILURE);
-        }
+        fprintf(STDERR, "OpenBLAS blas_thread_init: falling back to single-threaded mode\n");
+        blas_num_threads = 1;
+        break;
       }
     }
 
@@ -908,11 +907,17 @@ void goto_set_num_threads(int num_threads) {
       pthread_cond_init (&thread_status[i].wakeup, NULL);
 
 #ifdef NEED_STACKATTR
-      pthread_create(&blas_threads[i], &attr,
-		     &blas_thread_server, (void *)i);
+      if (pthread_create(&blas_threads[i], &attr,
+		     &blas_thread_server, (void *)i)) {
+        num_threads = i + 1;
+        break;
+      }
 #else
-      pthread_create(&blas_threads[i], NULL,
-		     &blas_thread_server, (void *)i);
+      if (pthread_create(&blas_threads[i], NULL,
+		     &blas_thread_server, (void *)i)) {
+        num_threads = i + 1;
+        break;
+      }
 #endif
     }
 
